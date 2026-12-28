@@ -3,6 +3,7 @@ man-db
 manpages
 locales
 iproute2
+procps
 iputils-ping
 dbus-user-session
 libpam-systemd

@@ -23,7 +23,8 @@ sudo galactos-install
    - `wipefs`: Erasing filesystem signatures
    - `lsblk` & `blkid`: Block device discovery and UUID queries
    - `grub-install`: Bootloader installation for BIOS and UEFI
-3. **Firmware Detection**: Inspects `/sys/firmware/efi` to determine whether the host firmware is currently running in UEFI mode or legacy BIOS mode. Note that the installer installs bootloaders for **both** architectures regardless of current boot mode.
+3. Before partitioning, the installer checks GRUB modules, account groups, kernel availability and the selected username. Existing users, groups and home directories are reserved. The target must be unmounted and have room for the estimated copy size plus 10% and 1 GiB, subject to the 12 GB minimum.
+4. **Firmware Detection**: Inspects `/sys/firmware/efi` to determine whether the host firmware is currently running in UEFI mode or legacy BIOS mode. Note that the installer installs bootloaders for **both** architectures regardless of current boot mode.
 
 ---
 
@@ -43,6 +44,8 @@ The script enumerates block devices of type `disk` using `lsblk -dpno NAME,TYPE`
 - Verifies that no partitions on the target drive are currently mounted.
 
 ### What is Wiped
+Floppy devices are omitted. The installer measures the transfer with an rsync dry run using the copy exclusions below. This avoids undercounting live OverlayFS files that report different device IDs from their parent directories. An unreadable or zero size stops installation before disk changes.
+
 The installer performs a **destructive whole-disk wipe**:
 1. `wipefs -af "$TARGET"`: Wipes all existing filesystem, RAID, and partition-table signatures from the drive.
 2. `sgdisk --zap-all "$TARGET"`: Completely wipes MBR and GPT partition structures and backup tables.
@@ -97,7 +100,7 @@ The installer synchronizes the live system using `rsync` with preservation of at
 ```bash
 rsync -aAX --info=progress2 --no-inc-recursive \
     --exclude='/proc/*' --exclude='/sys/*' --exclude='/dev/*' --exclude='/run/*' \
-    --exclude='/tmp/*' --exclude='/mnt/*' --exclude='/lost+found' \
+    --exclude='/tmp/*' --exclude='/mnt/*' --exclude='/media/*' --exclude='/lost+found' \
     --exclude='/home/galactos' --exclude='/etc/fstab' \
     / "$T/"
 ```

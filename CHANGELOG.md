@@ -5,6 +5,15 @@ All notable changes to the GalactOS project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+- Added local package pair verification and final ISO checks, including BIOS and UEFI boot tests with an optional temporary-disk installer run.
+- Added `galactos-metrics` and `galactos-check`. The companion packages include Nova onboarding and Orbit project context and local session metrics.
+
+- Added installer checks for account collisions, space, tools and bootloader prerequisites before partitioning.
+- Included procps explicitly for Nova resource reporting and added a developer tools smoke test.
+- Updated the build guide for verifying Nova automation and Orbit audit changes after publishing their Debian packages.
+
 ## [1.0.0] - 2026-10-27
 
 ### Added

@@ -19,11 +19,15 @@ cp grub/grub.cfg "$ISO_STAGING_DIR/boot/grub/grub.cfg"
 
 echo "==========BUILDING SQUASHFS (clean rebuild, avoids silent append bug)=========="
 rm -f "$ISO_STAGING_DIR/live/filesystem.squashfs"
-sudo mksquashfs "$ROOTFS_DIR" "$ISO_STAGING_DIR/live/filesystem.squashfs"
+sudo mksquashfs "$ROOTFS_DIR" "$ISO_STAGING_DIR/live/filesystem.squashfs" \
+    -noappend -no-progress -mem 384M -processors "${SQUASH_CPUS:-3}"
 
 echo "==========COPYING KERNEL + INITRD=========="
-cp "$ROOTFS_DIR"/boot/vmlinuz-* "$ISO_STAGING_DIR/boot/vmlinuz"
-cp "$ROOTFS_DIR"/boot/initrd.img-* "$ISO_STAGING_DIR/boot/initrd"
+kernel=$(printf '%s\n' "$ROOTFS_DIR"/boot/vmlinuz-* | sort -V | tail -1)
+initrd="$ROOTFS_DIR/boot/initrd.img-${kernel##*/vmlinuz-}"
+test -s "$kernel" && test -s "$initrd" || { echo "Kernel/initrd pair missing"; exit 1; }
+cp "$kernel" "$ISO_STAGING_DIR/boot/vmlinuz"
+cp "$initrd" "$ISO_STAGING_DIR/boot/initrd"
 
 echo "==========BUILDING ISO=========="
 grub-mkrescue -o "$OUTPUT_ISO" "$ISO_STAGING_DIR/"

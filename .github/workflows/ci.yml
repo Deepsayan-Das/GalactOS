@@ -31,6 +31,12 @@ jobs:
           echo "=== Running shellcheck (severity: error) ==="
           shellcheck --severity=error "${all_files[@]}"
 
+      - name: Check metrics and QEMU driver syntax
+        run: python3 -m py_compile iso/galactos-metrics iso/boot-test.py
+
+      - name: Test installer validation
+        run: bash iso/installer/test-preflight.sh
+
   hygiene:
     name: Hygiene
     runs-on: ubuntu-24.04

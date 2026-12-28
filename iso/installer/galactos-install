@@ -2,12 +2,48 @@
 # GalactOS installer v2: whole-disk install, BIOS + UEFI, real user account.
 set -euo pipefail
 
+account_available() {
+    local name=$1 db
+    [[ "$name" =~ ^[a-z_][a-z0-9_-]{0,30}$ ]] || return 1
+    [[ "$name" != root && ! -e "/home/$name" && ! -L "/home/$name" ]] || return 1
+    for db in passwd group; do
+        if getent "$db" "$name" >/dev/null; then
+            return 1
+        elif [ "$?" -ne 2 ]; then
+            return 1
+        fi
+    done
+    return 0
+}
+
+has_install_space() {
+    local capacity=$1 used=$2
+    [[ "$used" =~ ^[1-9][0-9]*$ ]] || return 1
+    (( capacity >= used + used / 10 + 1073741824 ))
+}
+
+# OverlayFS can report different device IDs for directories and files.
+# Measure the same tree we copy without crossing into virtual or removable mounts.
+copy_options=(-aAX --no-inc-recursive
+    --exclude='/proc/*' --exclude='/sys/*' --exclude='/dev/*' --exclude='/run/*'
+    --exclude='/tmp/*' --exclude='/mnt/*' --exclude='/media/*' --exclude='/lost+found'
+    --exclude='/home/galactos' --exclude='/etc/fstab')
+
+copy_bytes() {
+    LC_ALL=C rsync "${copy_options[@]}" --dry-run --stats --no-human-readable "$1/" "$2/" |
+        awk '/^Total file size:/ {print $4}'
+}
+
+# Sourcing this file exposes only the non-destructive validation helpers.
+if [[ "${BASH_SOURCE[0]}" != "$0" ]]; then return 0; fi
+
 [ "$(id -u)" -eq 0 ] || exec sudo "$0" "$@"
 
 T=/mnt/galactos-target
 die() { echo "ERROR: $1" >&2; exit 1; }
 say() { echo; echo "========== $1 =========="; }
 cleanup() { cd /; umount -R "$T" 2>/dev/null || true; }
+mountpoint -q "$T" && die "target mount directory already in use"
 trap cleanup EXIT
 trap 'echo "ERROR: installer stopped at line $LINENO" >&2' ERR
 
@@ -16,8 +52,17 @@ echo " GalactOS Installer"
 echo "=========================================="
 
 [ -d /run/live/medium ] || die "run this from the GalactOS live ISO"
-for c in sgdisk mkfs.fat mkfs.ext4 rsync wipefs lsblk blkid grub-install; do
+for c in sgdisk mkfs.fat mkfs.ext4 rsync wipefs lsblk blkid grub-install blockdev udevadm chroot getent findmnt du awk mount umount mountpoint ssh-keygen userdel useradd chpasswd passwd update-initramfs update-grub; do
     command -v "$c" >/dev/null || die "missing tool: $c"
+done
+for group in sudo audio video; do
+    getent group "$group" >/dev/null || die "missing required account group: $group"
+done
+if ! compgen -G '/boot/vmlinuz-*' >/dev/null; then
+    [ -s /run/live/medium/boot/vmlinuz ] && [ -s /run/live/medium/boot/initrd ] || die "missing live kernel or initramfs"
+fi
+for platform in i386-pc x86_64-efi; do
+    [ -f "/usr/lib/grub/$platform/modinfo.sh" ] || die "missing GRUB modules for $platform"
 done
 if [ -d /sys/firmware/efi ]; then echo "Firmware: UEFI"; else echo "Firmware: BIOS"; fi
 echo "The installed system will boot on both BIOS and UEFI machines."
@@ -31,7 +76,7 @@ if [ -n "$LIVE_SRC" ]; then
 fi
 DISKS=()
 while read -r d; do
-    case "$d" in /dev/zram*) continue ;; esac
+    case "$d" in /dev/zram*|/dev/fd[0-9]*) continue ;; esac
     if [ -n "$LIVE_DISK" ] && [ "$d" = "/dev/$LIVE_DISK" ]; then continue; fi
     DISKS+=("$d")
 done < <(lsblk -dpno NAME,TYPE | awk '$2=="disk"{print $1}')
@@ -70,8 +115,8 @@ while true; do
 done
 while true; do
     read -rp "Username: " NEWUSER
-    if [[ "$NEWUSER" =~ ^[a-z_][a-z0-9_-]{0,30}$ ]] && [ "$NEWUSER" != "root" ]; then break; fi
-    echo "Use lowercase letters, digits, - or _, starting with a letter."
+    if account_available "$NEWUSER"; then break; fi
+    echo "Choose an unused username starting with a lowercase letter or underscore."
 done
 while true; do
     read -rsp "Password: " PASS1; echo
@@ -84,6 +129,13 @@ done
 if [[ "$TARGET" =~ [0-9]$ ]]; then PFX="${TARGET}p"; else PFX="$TARGET"; fi
 ESP="${PFX}2"; ROOTP="${PFX}3"
 
+# Reserve space for EFI, ext4 overhead and boot files.
+mkdir -p "$T"
+COPY_BYTES=$(copy_bytes "" "$T")
+[[ "$COPY_BYTES" =~ ^[1-9][0-9]*$ ]] || die "could not measure installation size"
+has_install_space "$SIZE_B" "$COPY_BYTES" || die "insufficient space for the installed system"
+MOUNTS=$(lsblk -nrpo MOUNTPOINTS "$TARGET")
+[[ "$MOUNTS" =~ [^[:space:]] ]] && die "target became mounted"
 say "PARTITIONING $TARGET"
 wipefs -af "$TARGET" >/dev/null
 sgdisk --zap-all "$TARGET" >/dev/null
@@ -107,11 +159,7 @@ say "COPYING THE SYSTEM (this takes several minutes)"
 mkdir -p "$T"
 mount "$ROOTP" "$T"
 rc=0
-rsync -aAX --info=progress2 --no-inc-recursive \
-    --exclude='/proc/*' --exclude='/sys/*' --exclude='/dev/*' --exclude='/run/*' \
-    --exclude='/tmp/*' --exclude='/mnt/*' --exclude='/lost+found' \
-    --exclude='/home/galactos' --exclude='/etc/fstab' \
-    / "$T/" || rc=$?
+rsync "${copy_options[@]}" --info=progress2 / "$T/" || rc=$?
 if [ "$rc" -ne 0 ] && [ "$rc" -ne 24 ]; then die "rsync failed (exit code $rc)"; fi
 mkdir -p "$T"/{dev,proc,sys,run,tmp,mnt,boot/efi}
 chmod 1777 "$T/tmp"

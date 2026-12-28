@@ -8,3 +8,4 @@ iso/gui/assets/autostart text eol=lf
 *.png binary
 *.jpg binary
 *.webp binary
+*.pdf binary

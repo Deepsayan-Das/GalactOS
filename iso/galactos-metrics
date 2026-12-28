@@ -1,0 +1,42 @@
+#!/usr/bin/python3
+"""Local point-in-time metrics for a running GalactOS system."""
+import json
+import os
+from pathlib import Path
+import platform
+import shutil
+import subprocess
+
+
+def main():
+    memory = {}
+    for line in Path("/proc/meminfo").read_text().splitlines():
+        name, value = line.split(":", 1)
+        if name in {"MemTotal", "MemAvailable", "SwapTotal", "SwapFree"}:
+            memory[name] = int(value.split()[0]) * 1024
+    disk = shutil.disk_usage("/")
+    data = {
+        "kernel": platform.release(),
+        "live": Path("/run/live/medium").is_mount(),
+        "cpu_count": os.cpu_count(),
+        "uptime_s": float(Path("/proc/uptime").read_text().split()[0]),
+        "load_1m": os.getloadavg()[0],
+        "memory_total_bytes": memory["MemTotal"],
+        "memory_available_bytes": memory["MemAvailable"],
+        "memory_used_bytes": memory["MemTotal"] - memory["MemAvailable"],
+        "swap_used_bytes": memory["SwapTotal"] - memory["SwapFree"],
+        "root_total_bytes": disk.total,
+        "root_used_bytes": disk.used,
+        "root_free_bytes": disk.free,
+    }
+    if Path("/run/systemd/system").is_dir():
+        for unit in ("lightdm.service", "graphical.target"):
+            stamp = subprocess.run(["systemctl", "show", unit, "-p",
+                                    "ActiveEnterTimestampMonotonic", "--value"],
+                                   text=True, capture_output=True, timeout=10).stdout.strip()
+            data[unit + "_active_s"] = int(stamp) / 1e6 if stamp.isdigit() and int(stamp) else None
+    print(json.dumps(data, sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()

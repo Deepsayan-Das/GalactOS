@@ -2,6 +2,8 @@
 
 # GalactOS
 
+[Read the 23-page technical interview guide](docs/GalactOS-Interview-Guide.pdf) for the architecture, worked examples, v35 measurements, installer failures and interview practice. Nova's project snapshots and cleanup require a newer Nova build than the one in v35.
+
 A developer-first, Debian-based Linux distribution built from scratch via a documented, reproducible pipeline — not a repack of an existing distribution.
 
 GalactOS boots into a custom, lightweight Openbox desktop environment powered by modern developer utilities, including [`nova`](https://github.com/Deepsayan-Das/nova) (container, Kubernetes, and project management CLI) and `orbit` (local AI coding assistant), installed through a real, GPG-signed APT repository rather than bundled ad-hoc binaries.
@@ -27,7 +29,7 @@ GalactOS boots into a custom, lightweight Openbox desktop environment powered by
 - **Debian Stable Minbase Foundation**: Bootstrapped directly from official Debian repositories (`deb.debian.org`) using `debootstrap --variant=minbase`, maintaining full compatibility with Debian package archives.
 - **Custom OS Identity**: Branded system identity (`GalactOS 1.0 (Ignition)` / `GalactOS GNU/Linux`) configured in `/etc/os-release` and `/etc/issue`.
 - **Integrated Developer Tooling**:
-  - [`nova`](https://github.com/Deepsayan-Das/nova): Project scaffolding, system diagnostics, and container engine management.
+  - [`nova`](https://github.com/Deepsayan-Das/nova): Project scaffolding, system diagnostics, and container engine management. Updated packages also support `nova project onboard`, `nova project adopt`, `nova dev`, `nova ports` and scripted generation. See the [package verification guide](docs/BUILD.md#verify-the-developer-tools).
   - `orbit`: AI coding assistant with CLI launcher (`/usr/bin/orbit`, `/usr/local/bin/orbit-launch`).
   - Dedicated APT repository (`https://deepsayan-das.github.io/nova`) with GPG verification keyring (`/etc/apt/keyrings/galactos.gpg`).
 - **Baseline Developer Packages**: `git`, `curl`, `wget`, `vim`, `make`, `build-essential`, `sudo`, `ssh`, `ca-certificates`, `fdisk`, `e2fsprogs`, and `rsync`.
@@ -277,3 +279,8 @@ GalactOS builds upon exceptional open-source software:
 GalactOS is open-source software licensed under the [MIT License](LICENSE). Copyright &copy; 2026 Deepsayan Das.
 
 The live and installed system images bundle third-party software and upstream Debian packages under their own respective open-source licenses (such as GPL, LGPL, BSD, Apache, and MIT). Pre-installed third-party software retains its original copyright and license terms.
+## Local verification and measurements
+
+On images built with these changes, run `galactos-metrics` for JSON boot and resource measurements, or `galactos-check` to exercise installed developer tools in a temporary project. Orbit tracks session metrics independently through `/metrics`. See the [build and boot test instructions](docs/BUILD.md#automated-boot-and-installation-tests).
+
+The [v35 measurements](docs/METRICS-v35.md) include BIOS and UEFI boot times, guest memory use, Orbit search benchmarks and integration test results.

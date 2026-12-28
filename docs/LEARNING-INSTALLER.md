@@ -64,8 +64,10 @@ Three partitions are created:
 2. `TARGET2`: 512 MB formatted as FAT32 (`mkfs.fat -F32 -n EFI`).
 3. `TARGET3`: Remaining disk space formatted as ext4 (`mkfs.ext4 -L galactos`).
 
+The space check uses an rsync dry run before the disk is erased. File counting constrained to a single device can miss the underlying layers of a live OverlayFS mount.
+
 ### Step 5: System Transfer (`rsync`)
-The ext4 partition is mounted to `/mnt/galactos-target`. The installer then runs `rsync -aAX` to copy the live root filesystem `/` directly into `/mnt/galactos-target`. It explicitly excludes ephemeral mounts (`/proc`, `/sys`, `/dev`, `/run`, `/tmp`, `/mnt`), the temporary live user's home folder (`/home/galactos`), and live-specific fstab.
+The ext4 partition is mounted to `/mnt/galactos-target`. The installer then runs `rsync -aAX` to copy the live root filesystem `/` directly into `/mnt/galactos-target`. It explicitly excludes ephemeral mounts (`/proc`, `/sys`, `/dev`, `/run`, `/tmp`, `/mnt`, `/media`), the temporary live user's home folder (`/home/galactos`), and live-specific fstab.
 
 ### Step 6: Machine Identity Generation
 Every computer needs unique identity strings. The installer:

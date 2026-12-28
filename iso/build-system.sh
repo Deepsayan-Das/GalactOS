@@ -22,6 +22,9 @@ mapfile -t PKGS < <(grep -v '^[[:space:]]*#' "$LIST" | grep -v '^[[:space:]]*$')
 sudo chroot "$ROOTFS" /bin/bash -c "DEBIAN_FRONTEND=noninteractive apt update && DEBIAN_FRONTEND=noninteractive apt install -y ${PKGS[*]}"
 sudo chroot "$ROOTFS" /bin/bash -c "ln -sf /usr/bin/fdfind /usr/local/bin/fd; ln -sf /usr/bin/batcat /usr/local/bin/bat"
 
+sudo install -Dm755 "$SCRIPT_DIR/galactos-metrics" "$ROOTFS/usr/local/bin/galactos-metrics"
+sudo install -Dm755 "$SCRIPT_DIR/test-developer-tools.sh" "$ROOTFS/usr/local/bin/galactos-check"
+
 echo "==========LOCALE AND HOSTNAME=========="
 sudo chroot "$ROOTFS" /bin/bash -c "sed -i 's/^# *en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen && locale-gen && update-locale LANG=en_US.UTF-8"
 echo galactos | sudo tee "$ROOTFS/etc/hostname" > /dev/null

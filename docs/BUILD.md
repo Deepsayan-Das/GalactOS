@@ -188,3 +188,51 @@ Orbit is packaged as a Debian package (`.deb`) using `iso/packaging/orbit/build-
 
 - Requires an existing Debian chroot (defaults to `/var/chroot/trixie-build`).
 - Syncs Orbit source tree, runs Python unit tests inside the chroot, scans for secret patterns, and bundles `orbit` and `orbit-configure` into `/usr/bin/` with metadata defined in `iso/packaging/orbit/control`.
+
+## Verify the developer tools
+
+The ISO consumes published APT packages. Changes in the sibling Nova and Orbit source trees enter the image after their updated Debian packages are published and the root filesystem is rebuilt or upgraded. Refreshing only desktop assets leaves existing CLI versions in place.
+
+Run `bash iso/test-developer-tools.sh` from a checkout inside a booted GalactOS session as a normal user. The test uses a temporary Node project, checks metadata adoption, previews the dev command, validates JSON reports, generates a Dockerfile and imports the installed Orbit registry. It does not launch a server, stop a process or contact an AI provider.
+
+The desktop package list includes `iproute2` for `ss`, `procps` for `free`, `jq`, Node, npm, Podman and podman-compose. For manual inspection run `nova ports --json` or `nova system resources --json`. New Orbit audit entries redact payloads and rotate locally. Older entries are unchanged.
+
+## Build and verify a local package pair
+
+Use a disposable Linux copy of an unmounted live filesystem. It must contain the previous Debian Nova and Orbit packages and a working Python 3.13 virtual environment with the same requirements. The local packaging helper reuses only the virtual environment and copies application sources from the sibling Orbit checkout. A local build is independent of APT publication. Its hashes verify the artifact pairing, not the publisher's identity.
+
+From the GalactOS repository, set `BASE` to the existing prepared root and `REV` to a fresh numeric revision. The examples require Linux, Go, dpkg, SquashFS tools, GRUB BIOS and EFI modules, mtools, xorriso, QEMU and OVMF. Use a filesystem that supports Linux permissions.
+
+```bash
+work=$(mktemp -d)
+out=$PWD/release/v$REV
+mkdir -p "$out"
+sudo cp -ax "$BASE" "$work/root"
+sudo touch "$work/root/etc/galactos-staging"
+(cd ../nova && GOOS=linux GOARCH=amd64 go build -trimpath -o "$out/nova" .)
+sudo bash iso/package-pair.sh "$work/root" "$out" "$REV"
+sudo bash iso/stage-local.sh "$work/root" "$out"
+sudo chroot "$work/root" passwd -l root
+sudo truncate -s 0 "$work/root/etc/machine-id"
+sudo find "$work/root/etc/ssh" -maxdepth 1 -type f -name 'ssh_host_*' -delete
+sudo rm -f "$work/root/var/lib/systemd/random-seed"
+image="$out/galactos-gui-v$REV.iso"
+(cd iso && sudo bash build-iso.sh "$work/root" "$work/stage" "$image")
+bash iso/verify-release.sh "$image" "$out/nova.deb" "$out/orbit.deb"
+(cd "$out" && sha256sum "galactos-gui-v$REV.iso" > SHA256SUMS)
+```
+
+Check the staging copy for any private data before distribution. Never stage into the original filesystem or a running OS. The package checks reject wrong package names, incorrect architecture, missing entry points and selected private files. Release verification reads the final ISO, checks both El Torito entries, compares the embedded package manifest and checks selected executable and source files against the provided packages.
+
+## Automated boot and installation tests
+
+```bash
+python3 iso/boot-test.py "$image" bios > "$out/bios.json"
+python3 iso/boot-test.py "$image" uefi --install > "$out/uefi.json"
+```
+
+To verify the package pair against the ISO and run both firmware tests in one command, use `bash iso/test-release.sh "$image" "$out" --install`.
+
+Run sequentially. Each guest has two virtual CPUs, 1536 MiB of memory by default and no network. The driver uses the serial debug entry and the live account. It checks LightDM and graphical.target, reads `galactos-metrics` and runs `galactos-check`. The optional installer check attaches a newly created temporary 20 GiB sparse disk to QEMU and waits for the final reboot prompt. It then checks the installed EFI loader, GRUB configuration, user account, fstab and tool files. It tries read-only mounts first and allows a normal mount on the disposable disk if the guest refuses the read-only mode. No host block device is attached. The disk is discarded when the test exits unless you set `GALACTOS_KEEP_FAILED_DISK=1` and the test fails.
+
+`galactos-metrics` prints JSON from the running OS. Service activation times use the guest's monotonic boot clock. Wall time to the serial login also includes firmware, GRUB and emulation. Live root disk values refer to the writable overlay. Measurements vary with host load and cache state.
