@@ -51,6 +51,21 @@ The benchmark indexed 343 chunks in 47 Python source files and ran 25 repository
 
 The evaluator accepts a matching file or symbol. It does not measure generated answer quality, vector search or model latency. Run `python tests/benchmark_local.py` from the Orbit repository to repeat the offline benchmark. Use `/metrics` inside Orbit for live session measurements.
 
+## Nova companion measurements after v35
+
+Nova c8273e8 includes snapshots and cleanup added after this image was built. These results came from a separate Linux binary in Ubuntu WSL, with four logical CPUs, a Linux-only PATH and a warm filesystem. Each operation used 51 timed rounds and 11 separate peak RSS samples after warmup.
+
+| Operation | Median | P95 | Median peak RSS |
+| --- | ---: | ---: | ---: |
+| Version command | 2.21 ms | 4.82 ms | 5.34 MiB |
+| Detect a Go module | 2.33 ms | 4.93 ms | 5.75 MiB |
+| Onboard without external dependencies | 5.82 ms | 13.10 ms | 8.92 MiB |
+| Scaffold a Go CLI without Git | 4.86 ms | 8.70 ms | 6.00 MiB |
+| Snapshot 100 files plus .gitignore | 19.62 ms | 30.64 ms | 5.62 MiB |
+| Delete 100 ignored cache files | 8.01 ms | 13.19 ms | 5.75 MiB |
+
+The [Nova suite and raw samples](https://github.com/Deepsayan-Das/nova/tree/main/benchmarks) include Git and Podman comparisons, CPU time, Go allocations, build costs and WSL path sensitivity. See pages 18–19 of the [interview guide](GalactOS-Interview-Guide.pdf) for interpretation.
+
 ## Integration
 
 All 142 Orbit tests passed on Windows and with the packaged Debian Python environment. The offline Node fixture had no external dependencies. Nova created the metadata, reported the missing environment key, generated a lockfile, started the fixture and ran its tests. Orbit read the resulting metadata and reported the Node language, npm package manager and Nova launcher. The project doctor reported warnings in this minimal fixture. No cloud provider, external dependency download or real user repository was required for that run.

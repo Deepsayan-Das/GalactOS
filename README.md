@@ -2,7 +2,7 @@
 
 # GalactOS
 
-[Read the 23-page technical interview guide](docs/GalactOS-Interview-Guide.pdf) for the architecture, worked examples, v35 measurements, installer failures and interview practice. Nova's project snapshots and cleanup require a newer Nova build than the one in v35.
+[Read the 25-page technical interview guide](docs/GalactOS-Interview-Guide.pdf) for the architecture, worked examples, measurements, installer failures and interview practice. Pages 18–19 explain the [Nova benchmark results](https://github.com/Deepsayan-Das/nova/tree/main/benchmarks). Nova's snapshots and cleanup require a newer build than the one in v35.
 
 A developer-first, Debian-based Linux distribution built from scratch via a documented, reproducible pipeline — not a repack of an existing distribution.
 
