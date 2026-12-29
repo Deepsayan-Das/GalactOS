@@ -39,6 +39,12 @@ The live guest refused a read-only remount after installation. Offline read-only
 
 ## Orbit
 
+### Post-v35 retrieval comparison
+
+On 4,163 chunks from 297 files, the exact file-and-symbol Hit@3 results were **16/32 for BM25, 17/32 for dense and 18/32 for hybrid RRF**. Hybrid recovered three BM25 misses and dropped one hit. It found eight of twelve failure targets and only two of twelve paraphrased targets. On eleven historical commit subjects, BM25 and hybrid tied at ten hits. Median warm search estimates were 14.66, 78.24 and 94.05 ms respectively for BM25, dense and hybrid on Windows with local nomic-embed-text. The comparison isolates ranking and omits ChromaDB and answer generation. See page 17 of the [interview guide](GalactOS-Interview-Guide.pdf).
+
+### Original v35 keyword baseline
+
 The benchmark indexed 343 chunks in 47 Python source files and ran 25 repository questions using local BM25. The Debian measurement used the installed Orbit package and its virtual environment in the prepared filesystem. The Windows measurement used the source checkout. Each run measured one index build and one pass over the same questions.
 
 | Measurement | Packaged Debian | Windows checkout |
